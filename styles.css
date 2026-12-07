@@ -435,3 +435,30 @@ label.boton { box-sizing: border-box; }
 .spark-w { display: flex; align-items: flex-end; gap: 4px; height: 60px; margin: 6px 4px 0; border-bottom: 1px solid var(--regla); }
 .spark-w i { flex: 1; background: var(--sk-W); min-height: 2px; }
 .resumen-sem.alarma { border-color: #D9A53B; color: #E9C27A; }
+
+/* ---------- v2.2 · Cierre, cronómetro, repaso y palabras ---------- */
+#crono { position: sticky; top: 0; z-index: 7; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 16px; background: var(--papel); color: var(--ink); border-bottom: 3px solid var(--sk-W); font-size: 16px; }
+#crono[hidden] { display: none; }
+#crono .cifra { font-size: 26px; font-weight: 800; }
+#crono button { border: 0; background: var(--ink); color: var(--papel); font: inherit; font-weight: 700; padding: 8px 12px; margin-left: 6px; cursor: pointer; }
+#crono.fin { background: #F3DDB8; border-bottom-color: #D9822B; }
+.crono-opc { display: flex; flex-direction: column; gap: 0; }
+.crono-opc .boton { margin: 4px 0; color: var(--ink); border-color: var(--papel-linea-2); text-align: left; }
+.pasos-cierre { list-style: none; padding: 0; margin: 0 4px; display: flex; flex-direction: column; gap: 10px; }
+.pasos-cierre li { display: grid; grid-template-columns: 24px 1fr; gap: 8px; font-size: 16px; }
+.pasos-cierre li > span { font-weight: 800; color: var(--txt-2); }
+.pasos-cierre li.ok > span { color: #8FC7A1; }
+.pasos-cierre li.ok div { color: var(--txt-2); }
+.pasos-cierre .boton { margin: 6px 0 0; }
+.top-err { margin: 0 4px 6px; padding-left: 22px; }
+.top-err li { padding: 4px 0; border-bottom: 1px solid var(--regla); }
+.top-err li { display: list-item; }
+.top-err li span { display: inline-block; width: calc(100% - 40px); }
+.top-err li b { float: right; color: var(--claro); }
+.rep-frase { font-size: 24px; margin: 6px 0; }
+.rep-sol { font-size: 22px; font-weight: 700; color: var(--ok); margin: 12px 0 4px; padding: 10px; background: #F6F0DE; border-left: 6px solid var(--ok); }
+.cuenta { font-size: 17px; margin: 4px 0; }
+.cuenta b { font-size: 26px; }
+.hoja-form textarea[name=texto] { font-size: 16px; }
+.hoja-form .boton:not(.sec):not(.peligro) { background: var(--ink); color: var(--papel); }
+.hoja-form .boton.sec { color: var(--ink); border-color: var(--papel-linea-2); }

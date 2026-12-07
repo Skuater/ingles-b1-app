@@ -2,7 +2,7 @@
 /* app.js — Inglés B2 First. Pantallas Hoy, Semana, Errores, Progreso y Datos.
    El calendario día a día está en plan_b2.js (generado a partir del plan). */
 
-const VERSION_APP = '2.1 (b2-v2) · 7 dic 2026';
+const VERSION_APP = '2.2 (b2-v3) · 7 dic 2026';
 
 const S = { dias: new Map(), err: new Map(), med: new Map(), aj: new Map(), vista: 'hoy', dia: null, semanaVista: null, filtroErr: 'todos', antigua: false };
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -125,13 +125,13 @@ function resumenSemana(n) {
   return { plan, hecho, conSesion, hechos, pasados };
 }
 const ankiHechas = (hasta) => [...S.dias.values()].filter((r) => !hasta || r.fecha <= iso(hasta)).reduce((a, r) => a + (Number(r.anki) || 0), 0);
-function ankiPlanHasta(f) { let t = 0; for (const k of Object.keys(PLAN.dias)) { if (k > iso(f)) break; t += ankiPrevistas(parseISO(k)); } return t; }
+function ankiPlanHasta(f) { let t = 0; for (const k of Object.keys(PLAN.dias)) { if (k > iso(f)) break; const r = S.dias.get(k); if (!(r && r.minimo)) t += ankiPrevistas(parseISO(k)); } return t; }
 
 /* Errores: el recuento usa la etiqueta «Regla / tipo», igual que el Excel */
 const normal = (s) => String(s || '').trim().toLowerCase();
 function vecesRegla(regla) { const r = normal(regla); return r ? [...S.err.values()].filter((e) => normal(e.regla) === r).length : 0; }
 const paraAnki = (e) => vecesRegla(e.regla) >= 3 && !e.anki;
-const erroresOrden = () => [...S.err.values()].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.creado.localeCompare(a.creado));
+const erroresOrden = () => [...S.err.values()].sort((a, b) => b.fecha.localeCompare(a.fecha) || (b.creado || '').localeCompare(a.creado || ''));
 function reglasPendientesAnki() {
   const m = new Map();
   for (const e of S.err.values()) if (paraAnki(e)) m.set(normal(e.regla), [e.regla, vecesRegla(e.regla)]);
@@ -186,6 +186,7 @@ function vistaHoy() {
       <div class="dia-fecha"><span>${esc(fmtLarga(f))}</span>${esHoy ? '' : '<button class="enlace" data-acc="dia-hoy">Volver a hoy</button>'}</div>
       <button class="icono" data-acc="dia" data-d="1" aria-label="Día siguiente">›</button></div>`;
   html += bloqueAntigua();
+  if (esHoy) html += bloqueCopia();
   const p = planDe(f);
   if (!p) {
     if (f < INICIO) return html + `<section class="cabecera sem-cab"><p class="fase">El plan empieza el martes 8 de diciembre</p>
@@ -209,7 +210,8 @@ function vistaHoy() {
   }
   if (p.nota) html += alerta('info', esc(p.nota));
   html += `<ul class="tiras">${it.map((i) => tiraHTML(i, h.includes(i.k), futuro)).join('')}</ul>`;
-  if (!futuro) html += `<p class="ayuda">Toca cada bloque cuando lo termines. Vuelve a tocarlo para desmarcarlo.</p>`;
+  if (!futuro) html += `<p class="ayuda">Toca cada bloque cuando lo termines. Vuelve a tocarlo para desmarcarlo.</p>
+    <button class="boton sec" data-acc="crono">⏱ Cronómetro</button>`;
   else html += `<p class="ayuda">Día futuro: puedes verlo, pero no marcarlo.</p>`;
   if (admiteMinimo(p) && !futuro) html += `<button class="boton sec" data-acc="minimo">${rec.minimo ? 'Volver a la sesión completa' : 'Modo mínimo (20 min) para hoy'}</button>`;
   if (!futuro) {
@@ -219,15 +221,14 @@ function vistaHoy() {
       <span></span></div>
       <label class="campo nota-dia"><span>Nota del día (qué costó, dudas para Claude)</span><textarea id="nota-dia" rows="2">${esc(rec.nota || '')}</textarea></label>`;
     if (it.some((i) => i.c === 'W' || i.c === 'G' || i.c === 'U')) html += `<button class="boton sec" data-acc="nuevo-error">+ Apuntar un error en el cuaderno</button>`;
-    if (it.some((i) => i.c === 'W')) html += `<button class="boton sec" data-acc="nueva-medida" data-t="writing">+ Anotar las notas de un Writing</button>`;
+    if (it.some((i) => i.c === 'W')) html += `<button class="boton sec" data-acc="palabras">Contar palabras de mi Writing</button><button class="boton sec" data-acc="nueva-medida" data-t="writing">+ Anotar las notas de un Writing</button>`;
+    if (it.some((i) => i.n === 'Cuaderno')) html += `<button class="boton sec" data-acc="repaso">Repasar mis errores (5 min)</button>`;
     const al = esHoy ? alarmas().filter(([, x]) => !/seguidos sin estudiar/.test(x)) : [];
     if (al.length) html += `<button class="resumen-sem alarma" data-acc="ir-progreso"><span>⚠ ${al.length} señal${al.length === 1 ? '' : 'es'} de alarma</span><span>Ver</span></button>`;
   }
   const r = resumenSemana(p.s);
   html += `<button class="resumen-sem" data-acc="ir-semana" data-n="${p.s}"><span>Semana ${p.s}</span><span><b class="cifra">${fmtH(r.hecho)}</b> de ${fmtH(r.plan)} h</span></button>`;
-  if (esHoy && diaIdx(f) === 6) html += `<section class="cierre"><h2 class="h2">Cierre del domingo</h2>
-    <p class="ayuda">Pasa los errores repetidos a Anki, copia tus datos para Claude y guarda la copia de seguridad.</p>
-    <button class="boton" data-acc="claude">Copiar para Claude</button><button class="boton sec" data-acc="exportar">Exportar copia de seguridad</button></section>`;
+  if (esHoy && diaIdx(f) === 6) html += cierreDomingo(f);
   return html;
 }
 function tiraHTML(i, hecho, futuro) {
@@ -269,10 +270,13 @@ function vistaErrores() {
   const todos = erroresOrden();
   const pend = reglasPendientesAnki();
   const ult = S.aj.get('ultCopiaExcel') || '';
-  const nuevos = todos.filter((e) => e.creado > ult).length;
+  const nuevos = todos.filter((e) => (e.creado || '') > ult).length;
   let html = `<h1 class="titulo-vista">Cuaderno de errores</h1>
     <p class="ayuda">Mismas columnas que tu Excel. La etiqueta de «Regla / tipo» es la que cuenta las repeticiones: usa siempre la misma.</p>
-    <button class="boton" data-acc="nuevo-error">+ Apuntar error</button>`;
+    <button class="boton" data-acc="nuevo-error">+ Apuntar error</button>
+    <button class="boton sec" data-acc="repaso">Repasar mis errores (${Math.min(REP_MAX, [...S.err.values()].filter((e) => e.correccion).length)})</button>`;
+  const top = topErrores();
+  if (top.length) html += `<h2 class="h2">Los que más repites</h2><ol class="top-err">${top.map(([r, v, c]) => `<li><span>${esc(r)}</span><b class="cifra">${v}</b></li>`).join('')}</ol>`;
   if (pend.length) html += alerta('ambar', `<b>Para Anki el domingo</b> (3 o más veces): ${pend.map(([r, v]) => `${esc(r)} (${v})`).join(' · ')}`);
   html += `<button class="boton sec" data-acc="excel" ${nuevos ? '' : 'disabled'}>Copiar para el Excel${nuevos ? ` (${nuevos} nuevo${nuevos === 1 ? '' : 's'})` : ' · nada nuevo'}</button>`;
   html += `<div class="filtros"><button data-acc="filtro" data-f="todos" aria-pressed="${S.filtroErr === 'todos'}">Todos (${todos.length})</button>
@@ -438,7 +442,7 @@ function vistaProgreso() {
   html += `</ul><ul class="conds">${mf.controles.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>`;
   // Writing
   const ws = medsTipo('writing');
-  html += `<h2 class="h2">Writing</h2>`;
+  html += `<h2 class="h2">Writing</h2><button class="boton sec" data-acc="palabras">Contar palabras de un texto</button>`;
   if (!ws.length) html += '<p class="vacio">Cuando te corrija un texto, anota aquí sus 4 notas con «+ Anotar resultado».</p>';
   else {
     const ult = ws.slice(-5);
@@ -449,6 +453,7 @@ function vistaProgreso() {
       <p class="ayuda">Total de cada texto (de 0 a 20), del más antiguo al más reciente.</p>`;
   }
   // Ritmo
+  html += '<button class="boton sec" data-acc="revision">Copiar la revisión mensual</button>';
   html += '<h2 class="h2">Ritmo de las últimas semanas</h2><ul class="lista-med">';
   for (let n = nAct; n >= Math.max(1, nAct - 3); n--) {
     const r = resumenSemana(n);
@@ -542,8 +547,179 @@ async function copiarTexto(texto, ok) {
 async function copiarClaude(dias7) {
   const ult = S.aj.get('ultCopiaClaude');
   const desde = dias7 || !ult ? addDays(hoy(), -6) : parseISO(ult);
-  await copiarTexto(textoClaude(desde), 'Copiado. Pégalo en el chat del proyecto con Claude.');
+  await copiarTexto(textoClaude(desde), 'Copiado. Pégalo en el chat del proyecto con Claude.'); // si falla, el texto queda a la vista para copiarlo a mano
   await setAjuste('ultCopiaClaude', iso(hoy())); await setAjuste('ultCopiaClaudeTs', new Date().toISOString()); render();
+}
+
+/* ================= v2.2 · Cierre, copia, cronómetro, repaso, palabras, revisión mensual ================= */
+const esUltimoDomingo = (f) => diaIdx(f) === 6 && addDays(f, 7).getMonth() !== f.getMonth();
+function diasDesdeCopia() { const u = S.aj.get('ultimaExport'); return u ? diasEntre(parseISO(u), hoy()) : null; }
+function bloqueCopia() {
+  const d = diasDesdeCopia();
+  const hayDatos = S.dias.size || S.err.size || S.med.size;
+  if (!hayDatos || (d !== null && d < 7) || diaIdx(hoy()) === 6) return '';
+  return `<section class="cierre vencida"><h2 class="h2">Copia de seguridad pendiente</h2>
+    <p class="ayuda">${d === null ? 'Todavía no has guardado ninguna copia.' : `Tu última copia es de hace ${d} días.`} Todo vive solo en este móvil: si se pierde o se borra el navegador, se pierde tu registro.</p>
+    <button class="boton" data-acc="exportar">Exportar copia ahora</button></section>`;
+}
+function cierreDomingo(f) {
+  const pend = reglasPendientesAnki(), hoyIso = iso(f);
+  const hechoClaude = S.aj.get('ultCopiaClaude') === hoyIso, hechoCopia = S.aj.get('ultimaExport') === hoyIso;
+  const mensual = esUltimoDomingo(f), hechoMes = S.aj.get('ultRevision') === hoyIso;
+  const paso = (ok, txt, boton) => `<li class="${ok ? 'ok' : ''}"><span>${ok ? '✓' : '○'}</span><div>${txt}${ok ? '' : boton || ''}</div></li>`;
+  return `<section class="cierre"><h2 class="h2">Cierre del domingo</h2><ul class="pasos-cierre">
+    ${paso(!pend.length, pend.length ? `Pasar a Anki: <b>${pend.map(([r, v]) => `${esc(r)} (${v})`).join(' · ')}</b>` : 'Nada pendiente de pasar a Anki',
+      `<button class="boton sec" data-acc="anki-pasados">Ya las he pasado a Anki</button>`)}
+    ${mensual ? paso(hechoMes, 'Revisión mensual (último domingo del mes)', '<button class="boton sec" data-acc="revision">Copiar la revisión mensual</button>') : ''}
+    ${paso(hechoClaude, 'Copiar tus datos para Claude', '<button class="boton" data-acc="claude">Copiar para Claude</button>')}
+    ${paso(hechoCopia, 'Guardar la copia de seguridad', '<button class="boton sec" data-acc="exportar">Exportar copia</button>')}
+  </ul></section>`;
+}
+function topErrores(n = 5, desde = '') {
+  const m = new Map();
+  for (const e of S.err.values()) { if (!e.regla || e.fecha < desde) continue; const k = normal(e.regla); const x = m.get(k) || [e.regla, 0, e.codigo]; x[1]++; m.set(k, x); }
+  return [...m.values()].sort((a, b) => b[1] - a[1]).slice(0, n);
+}
+
+/* ---- Cronómetro: cuenta atrás que sobrevive al cambio de pantalla (guarda la hora de fin) ---- */
+let cronoInt = null, wakeLock = null;
+function cronoGuardado() { try { return JSON.parse(localStorage.getItem('crono') || 'null'); } catch { return null; } }
+function hojaCrono() {
+  const f = S.dia || hoy(), rec = recDe(f);
+  const bl = itemsDe(f, rec).filter((i) => i.min > 0 && i.c !== 'A');
+  const presets = [[1, 'Speaking Part 2'], [2, 'Speaking Part 1 (2 preguntas)'], [10, 'Mini-control Part 4'], [40, 'Texto de Writing'], [75, 'Reading & Use of English'], [40, 'Listening completo']];
+  abrirHoja(`<h2 class="hoja-tit">Cronómetro</h2><p class="hoja-sub">Elige un bloque de hoy o un tiempo de examen. Vibra al terminar.</p>
+    <div class="crono-opc">${bl.map((i) => `<button type="button" class="boton sec" data-acc="crono-ir" data-min="${i.min}" data-et="${esc(i.n || 'Bloque')}" data-k="${i.k}">${esc(i.n || 'Bloque')} · ${i.min} min</button>`).join('')}
+    ${presets.map(([m, t]) => `<button type="button" class="boton sec" data-acc="crono-ir" data-min="${m}" data-et="${esc(t)}">${esc(t)} · ${m} min</button>`).join('')}</div>`, null, null, false);
+}
+async function cronoEmpezar(min, etiqueta, k) {
+  const c = { fin: Date.now() + min * 60000, total: min * 60000, etiqueta, k: k === undefined ? null : Number(k), fecha: iso(S.dia || hoy()) };
+  localStorage.setItem('crono', JSON.stringify(c));
+  try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch { wakeLock = null; }
+  cronoPintar();
+}
+function cronoParar() { localStorage.removeItem('crono'); clearInterval(cronoInt); cronoInt = null; if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; } $('#crono').hidden = true; }
+function pitido() {
+  try { const ctx = new (window.AudioContext || window.webkitAudioContext)(); [0, 0.4, 0.8].forEach((t) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 880; g.gain.value = 0.2; o.connect(g); g.connect(ctx.destination); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.25); }); } catch { /* sin sonido */ }
+}
+function cronoPintar() {
+  const c = cronoGuardado(), el = $('#crono');
+  if (!c) { el.hidden = true; return; }
+  el.hidden = false;
+  const tick = () => {
+    const resta = c.fin - Date.now();
+    if (resta <= 0) {
+      clearInterval(cronoInt); cronoInt = null;
+      if (!c.avisado) { c.avisado = true; localStorage.setItem('crono', JSON.stringify(c)); if (navigator.vibrate) navigator.vibrate([500, 200, 500, 200, 500]); pitido(); }
+      el.innerHTML = `<b>⏱ ${esc(c.etiqueta)}: ¡tiempo!</b><span>${c.k !== null ? `<button data-acc="crono-hecho">✓ Marcar hecho</button>` : ''}<button data-acc="crono-parar">Cerrar</button></span>`;
+      el.classList.add('fin'); return;
+    }
+    const s = Math.ceil(resta / 1000);
+    el.classList.remove('fin');
+    el.innerHTML = `<b>⏱ ${esc(c.etiqueta)}</b><span class="cifra">${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</span><span><button data-acc="crono-parar">Parar</button></span>`;
+  };
+  tick(); clearInterval(cronoInt); if (c.fin > Date.now()) cronoInt = setInterval(tick, 1000);
+}
+
+/* ---- Repaso activo del cuaderno ---- */
+const REP_MAX = 10;
+function colaRepaso() {
+  const con = [...S.err.values()].filter((e) => e.correccion);
+  const peso = (e) => { const r = e.rep; if (!r) return 1; if (r.ultimo === 'no') return 0; return 2 + (r.ok || 0); };
+  return con.sort((a, b) => peso(a) - peso(b) || ((a.rep && a.rep.ult) || '').localeCompare((b.rep && b.rep.ult) || '') || a.fecha.localeCompare(b.fecha)).slice(0, REP_MAX);
+}
+function hojaRepaso() {
+  const cola = colaRepaso();
+  if (!cola.length) { toast('Para repasar, los errores necesitan su corrección escrita.'); return; }
+  S.rep = { cola: cola.map((e) => e.id), i: 0, ok: 0 };
+  abrirHoja('<div id="repaso"></div>', null, () => pintarRepaso(false), false);
+}
+function pintarRepaso(ver) {
+  const r = S.rep, cont = $('#repaso'); if (!cont) return;
+  if (r.i >= r.cola.length) { cont.innerHTML = `<h2 class="hoja-tit">Repaso terminado</h2><p class="hoja-sub">${r.ok} de ${r.cola.length} bien. Los que fallaste saldrán primero la próxima vez.</p>`; return; }
+  const e = S.err.get(r.cola[r.i]);
+  cont.innerHTML = `<p class="hoja-sub">Tarjeta ${r.i + 1} de ${r.cola.length} · ${esc(e.origen)} · código ${esc(e.codigo)}</p>
+    <h2 class="hoja-tit rep-frase">${esc(e.error)}</h2><p class="ayuda">¿Qué falla? Dila bien en voz alta antes de destaparla.</p>
+    ${ver ? `<p class="rep-sol">${esc(e.correccion)}</p><p class="ayuda">${esc(e.regla || '')}${e.unidad ? ` · Murphy U${esc(e.unidad)}` : ''}</p>
+      <div class="acciones"><button type="button" class="boton sec" data-acc="rep-no">No la sabía</button><button type="button" class="boton" data-acc="rep-ok">La sabía</button></div>`
+    : '<button type="button" class="boton" data-acc="rep-ver">Ver la corrección</button>'}`;
+}
+async function respuestaRepaso(bien) {
+  const r = S.rep, e = S.err.get(r.cola[r.i]);
+  e.rep = { ok: ((e.rep && e.rep.ok) || 0) + (bien ? 1 : 0), fallos: ((e.rep && e.rep.fallos) || 0) + (bien ? 0 : 1), ult: iso(hoy()), ultimo: bien ? 'ok' : 'no' };
+  await DB.poner('errores', e); if (bien) r.ok++; r.i++; pintarRepaso(false);
+}
+
+/* ---- Contador de palabras de Writing ---- */
+const RANGOS = [['parrafo', 'Párrafo (80–100)', 80, 100], ['parrafo6', 'Párrafo corto del modo mínimo (60–80)', 60, 80], ['examen', 'Essay o Part 2 (140–190)', 140, 190]];
+const CONECTORES = ['however', 'in addition', 'as a result', 'moreover', 'furthermore', 'what is more', 'on the other hand', 'although', 'even though', 'though', 'therefore', 'consequently', 'firstly', 'first of all', 'secondly', 'finally', 'in conclusion', 'to sum up', 'for example', 'for instance', 'because', 'since', 'while', 'whereas', 'nevertheless', 'despite', 'in spite of', 'in my opinion', 'as well as', 'besides', 'so that', 'in order to', 'unless', 'otherwise', 'instead', 'all in all', 'on the one hand', 'as a consequence', 'due to', 'such as'];
+const contarPalabras = (t) => (t.match(/[A-Za-zÀ-ÿ0-9]+(?:['’-][A-Za-zÀ-ÿ0-9]+)*/g) || []).length;
+function conectoresDe(t) {
+  const low = ' ' + t.toLowerCase().replace(/[^a-z' ]+/g, ' ').replace(/\s+/g, ' ') + ' ';
+  const out = [];
+  for (const c of CONECTORES) { const n = low.split(` ${c} `).length - 1; if (n) out.push([c, n]); }
+  return out.filter(([c]) => !out.some(([o]) => o !== c && o.includes(c)));
+}
+function tareaWritingHoy() {
+  const p = planDe(S.dia || hoy()); if (!p) return '';
+  const w = p.items.filter((i) => i.c === 'W' && /«|→/.test(i.t)).sort((a, b) => b.t.length - a.t.length)[0];
+  return w ? w.t.replace(/^.*?→\s*/, '') : '';
+}
+function hojaPalabras() {
+  const tarea = tareaWritingHoy();
+  const n = Math.min(59, Math.max(1, semanaDe(hoy())));
+  const def = /Párrafo/.test(tarea) || (n <= 12 && !/Essay|Part 2/.test(tarea)) ? 'parrafo' : 'examen';
+  abrirHoja(`<h2 class="hoja-tit">Contar palabras</h2>
+    ${tarea ? `<p class="hoja-sub">Tarea: ${esc(tarea)}</p>` : ''}
+    ${sel('rango', 'Tipo de texto', RANGOS.map(([k, t]) => [k, t]), def)}
+    <label class="campo"><span>Pega o escribe tu texto (se guarda solo como borrador)</span><textarea name="texto" rows="9" autocapitalize="sentences">${esc(S.aj.get('borradorW') || '')}</textarea></label>
+    <p class="cuenta" id="cuenta"></p><p class="ayuda" id="conect"></p>
+    <button type="button" class="boton" data-acc="w-copiar">Copiar texto y tarea para Claude</button>`, null,
+  (f) => {
+    const pinta = () => {
+      const [, , min, max] = RANGOS.find(([k]) => k === f.rango.value);
+      const n2 = contarPalabras(f.texto.value), c = conectoresDe(f.texto.value);
+      const est = n2 < min ? `faltan ${min - n2}` : n2 > max ? `sobran ${n2 - max}` : 'dentro del rango ✓';
+      $('#cuenta', f).innerHTML = `<b>${n2}</b> palabras · ${min}–${max} · ${est}`;
+      $('#cuenta', f).className = 'cuenta ' + (n2 >= min && n2 <= max ? 'r-ok' : n2 ? 'r-warn' : '');
+      $('#conect', f).textContent = c.length ? `Conectores (${c.length} distintos): ${c.map(([x, k]) => (k > 1 ? `${x} ×${k}` : x)).join(', ')}${c.some(([, k]) => k > 2) ? '. Alguno se repite mucho: varía.' : ''}` : 'Sin conectores todavía. Usa al menos 4 distintos.';
+    };
+    let tmr; f.texto.addEventListener('input', () => { pinta(); clearTimeout(tmr); tmr = setTimeout(() => setAjuste('borradorW', f.texto.value), 600); });
+    f.rango.addEventListener('change', pinta); pinta();
+  }, false);
+}
+async function copiarWriting() {
+  const f = $('#hoja form'); if (!f) return;
+  const texto = f.texto.value.trim(); if (!texto) { toast('No hay texto.'); return; }
+  await setAjuste('borradorW', texto);
+  const tarea = tareaWritingHoy();
+  const r = RANGOS.find(([k]) => k === f.rango.value);
+  await copiarTexto(`WRITING · ${iso(hoy())} · ${r[1]}\nTarea: ${tarea || '(escríbela aquí)'}\n\n${texto}\n\n(${contarPalabras(texto)} palabras)`, 'Copiado. Pégalo en el chat para que lo corrija.');
+}
+
+/* ---- Revisión mensual ---- */
+function textoRevision(f) {
+  const ini = new Date(f.getFullYear(), f.getMonth(), 1), fin = f;
+  const L = [`REVISIÓN MENSUAL · ${new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' }).format(f)} · S${semanaDe(f)}`];
+  const sems = [...new Set(Object.keys(PLAN.dias).filter((k) => k >= iso(ini) && k <= iso(fin)).map((k) => PLAN.dias[k].s))];
+  let tot = 0, totP = 0; const normales = [];
+  L.push('', 'HORAS POR SEMANA');
+  for (const n of sems) { const r = resumenSemana(n); tot += r.hecho; totP += r.plan; if (semInfo(n).min >= 480) normales.push(r.hecho); L.push(`S${n}: ${fmtH(r.hecho)} de ${fmtH(r.plan)} h · ${r.hechos} de ${r.conSesion} días completos`); }
+  const media = normales.length ? normales.reduce((a, b) => a + b, 0) / normales.length : null;
+  L.push(`Total: ${fmtH(tot)} de ${fmtH(totP)} h${media != null ? ` · media en semanas normales: ${fmtH(media)} h/semana (mínimo 8)` : ''}`);
+  const ankiMes = [...S.dias.values()].filter((r) => r.fecha >= iso(ini) && r.fecha <= iso(fin)).reduce((a, r) => a + (Number(r.anki) || 0), 0);
+  L.push('', `ANKI: ${ankiMes} nuevas este mes · ${ankiHechas(fin)} acumuladas (plan: ${ankiPlanHasta(fin)})`);
+  const wi = medsTipo('wi').at(-1); L.push(`WRITE & IMPROVE: ${wi ? `${wi.nivel} (${fmtCorta(parseISO(wi.fecha))})` : 'sin datos'}`);
+  const ws = medsTipo('writing').filter((m) => m.fecha >= iso(ini));
+  if (ws.length) L.push(`WRITING: ${ws.length} textos este mes · media ${CRITERIOS.map(([k, n]) => `${n.split(' ')[0]} ${(ws.reduce((a, m) => a + m.notas[k], 0) / ws.length).toFixed(1)}`).join(' · ')}`);
+  const top = topErrores(5, iso(ini));
+  L.push('', `ERRORES MÁS REPETIDOS ESTE MES: ${top.length ? top.map(([r, v]) => `${r} (${v})`).join(', ') : 'ninguno apuntado'}`);
+  const al = alarmas(); L.push('', `SEÑALES DE ALARMA: ${al.length ? al.map(([, x]) => x).join(' | ') : 'ninguna'}`);
+  return L.join('\n');
+}
+async function copiarRevision() {
+  await copiarTexto(textoRevision(hoy()), 'Revisión copiada. Pégala en el chat del proyecto.');
+  await setAjuste('ultRevision', iso(hoy())); render();
 }
 
 /* ================= Datos ================= */
@@ -616,6 +792,8 @@ document.addEventListener('click', async (e) => {
     const campo = rec.minimo ? 'hechosMin' : 'hechos';
     const h = new Set(rec[campo] || []); if (h.has(k)) h.delete(k); else h.add(k);
     rec[campo] = [...h].sort((a, b) => a - b);
+    const item = itemsDe(f, rec).find((i) => i.k === k);
+    if (item && item.n === 'Anki' && h.has(k) && rec.anki == null) rec.anki = rec.minimo || item.opc ? 0 : ankiPrevistas(f);
     await guardarDia(rec); render();
     if (h.has(k) && estadoDia(f) === 'hecho') toast('Sesión del día completa ✓');
     return;
@@ -642,6 +820,23 @@ document.addEventListener('click', async (e) => {
     }
     else if (a === 'nueva-medida') hojaMedida(t.dataset.t);
     else if (a === 'ir-progreso') ir('progreso');
+    else if (a === 'crono') hojaCrono();
+    else if (a === 'crono-ir') { $('#hoja').close(); cronoEmpezar(Number(t.dataset.min), t.dataset.et, t.dataset.k); }
+    else if (a === 'crono-parar') cronoParar();
+    else if (a === 'crono-hecho') {
+      const c = cronoGuardado(); cronoParar();
+      if (c && c.k !== null) { const rec = recDe(parseISO(c.fecha)); const campo = rec.minimo ? 'hechosMin' : 'hechos'; rec[campo] = [...new Set([...(rec[campo] || []), c.k])].sort((x, y) => x - y); await guardarDia(rec); render(); toast('Bloque marcado como hecho.'); }
+    }
+    else if (a === 'repaso') hojaRepaso();
+    else if (a === 'rep-ver') pintarRepaso(true);
+    else if (a === 'rep-ok' || a === 'rep-no') respuestaRepaso(a === 'rep-ok');
+    else if (a === 'palabras') hojaPalabras();
+    else if (a === 'w-copiar') copiarWriting();
+    else if (a === 'revision') copiarRevision();
+    else if (a === 'anki-pasados') {
+      for (const x of [...S.err.values()].filter(paraAnki)) { x.anki = true; await DB.poner('errores', x); }
+      render(); toast('Marcados como pasados a Anki.');
+    }
     else if (a === 'borrar-med') { if (confirm('¿Borrar este resultado?')) { S.med.delete(t.dataset.id); await DB.borrar('medidas', t.dataset.id); render(); } }
     else if (a === 'claude') copiarClaude(false);
     else if (a === 'claude7') copiarClaude(true);
@@ -684,7 +879,12 @@ function render() {
 (async () => {
   try { await cargar(); } catch (err) { $('#vista').innerHTML = `<p class="alerta a-rojo">No se pudo abrir el almacenamiento local: ${esc(err.message)}. Comprueba que Chrome no está en modo incógnito.</p>`; return; }
   try { S.antigua = await DB.hayAntigua(); } catch { S.antigua = false; }
-  render();
+  render(); cronoPintar();
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden) return;
+    render(); cronoPintar();
+    const c = cronoGuardado();
+    if (c && c.fin > Date.now() && !wakeLock && 'wakeLock' in navigator) { try { wakeLock = await navigator.wakeLock.request('screen'); } catch { /* nada */ } }
+  });
 })();
