@@ -1,6 +1,6 @@
 # Inglés B2 · PWA de seguimiento
 
-App instalable en Android (versión 2.1) para el **Plan B2 First (Cambridge) v2**: del martes 8 dic 2026 (S1) al examen B2 First Digital en la semana del 17–23 ene 2028 (S59).
+App instalable en Android (versión 2.2) para el **Plan B2 First (Cambridge) v2**: del martes 8 dic 2026 (S1) al examen B2 First Digital en la semana del 17–23 ene 2028 (S59).
 Funciona sin conexión y guarda todo en el móvil.
 
 Dirección: https://skuater.github.io/ingles-b1-app/ · Repositorio: `Skuater/ingles-b1-app`
@@ -10,7 +10,7 @@ Dirección: https://skuater.github.io/ingles-b1-app/ · Repositorio: `Skuater/in
 
 | Pantalla | Para qué sirve |
 | --- | --- |
-| Hoy | Semana, fase y la sesión exacta del día según el plan. Tocas cada bloque al terminarlo. Botón «Modo mínimo (20 min)». Tarjetas Anki nuevas y nota del día |
+| Hoy | Semana, fase y la sesión exacta del día. Tocas cada bloque al terminarlo. Modo mínimo, cronómetro, contador de palabras de Writing, repaso de errores, nota del día y cierre del domingo |
 | Semana | Los 7 días con lo hecho y lo previsto |
 | Errores | Cuaderno de errores con las columnas del Excel. Avisa cuando una etiqueta llega a 3 veces (→ Anki). «Copiar para el Excel» copia las filas nuevas listas para pegar |
 | Progreso | Señales de alarma, metas de la fase, notas de Writing, ritmo, simulacros, % de partes de examen, Write & Improve y Part 4 |
@@ -51,6 +51,7 @@ Datos → «Exportar copia (JSON)». Importar una copia comprueba el archivo ent
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 2.2 (b2-v3) | 7 dic 2026 | Icono y nombre «Inglés B2». Anki nuevas automáticas, aviso de copia cada 7 días, cierre del domingo en lista, errores más repetidos, cronómetro, repaso activo del cuaderno, contador de palabras y revisión mensual |
 | 2.1 (b2-v2) | 7 dic 2026 | Notas de Writing (0–5 en los 4 criterios), metas de la fase (Murphy, Anki, textos) y señales de alarma de la sección 11 |
 | 2.0 (b2-v1) | 7 dic 2026 | Cambio al plan Cambridge B2 First v2: calendario día a día de S1 a S59, modo mínimo, cuaderno de errores, resultados, «Copiar para Claude». Los datos del B1 se borran desde un aviso en Hoy (con copia opcional) |
 | 1.7.1 (b1-v11) | 18 oct 2026 | Corrección: si tras «Hecha» o la pulsación larga se cancela la hoja (Cancelar, atrás o Escape), la ficha vuelve a como estaba. Guardar la deja hecha |
