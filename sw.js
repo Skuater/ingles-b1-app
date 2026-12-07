@@ -2,9 +2,9 @@
    Al cambiar cualquier archivo de la app, sube el número de VERSION (y la versión que muestra app.js).
    Cada versión guarda TODOS sus archivos juntos: nunca se mezcla un archivo nuevo con uno antiguo.
    La versión nueva espera hasta que pulses «Actualizar» en el aviso de la app. */
-const VERSION = 'b1-v11';
+const VERSION = 'b2-v1';
 const FUENTES = 'b1-fuentes'; // la tipografía se guarda aparte y sobrevive a las actualizaciones
-const APP = ['./', './index.html', './styles.css', './plan.js', './db.js', './app.js', './manifest.webmanifest',
+const APP = ['./', './index.html', './styles.css', './plan_b2.js', './db.js', './app.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -19,7 +19,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('message', (e) => { if (e.data === 'activar') self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys()
-    .then((ks) => Promise.all(ks.filter((k) => k.startsWith('b1-') && k !== VERSION && k !== FUENTES).map((k) => caches.delete(k))))
+    .then((ks) => Promise.all(ks.filter((k) => /^b[12]-/.test(k) && k !== VERSION && k !== FUENTES).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', (e) => {

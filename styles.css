@@ -1,4 +1,4 @@
-/* styles.css — Inglés B1, diseño de fichas (opción B)
+/* styles.css — Inglés B2, diseño de fichas (opción B)
    Fondo de pizarra oscura y fichas color papel con columnas fijas.
    Una familia: Barlow Semi Condensed. Un solo tema. */
 :root {
@@ -14,6 +14,7 @@
   /* Destrezas */
   --sk-L: #2F5D8A; --sk-S: #7B4B75; --sk-V: #6B7D3C; --sk-R: #A0653C;
   --sk-W: #4A447E; --sk-C: #8C8577; --sk-X: #1E2327; --sk-D: #5F6D78;
+  --sk-A: #6B7D3C; --sk-G: #3F6E66; --sk-U: #A0653C;
   --tab-h: 58px; --corrido: 28px;
   color-scheme: dark;
 }
@@ -380,3 +381,38 @@ details.hechas .tira { width: 100%; margin: 0; min-height: 48px; }
 /* En la ficha en mano y en la cola no hay hueco para desplazar: la pulsación larga se marca con un contorno */
 .foco .tira.cargando, .cola .tira.cargando { margin: 0; outline: 3px solid var(--claro); outline-offset: -3px; transition: outline-color .6s; }
 details.hechas .tira.est-hecha { margin: 0; }
+
+/* ---------- Plan B2 (v2.0) ---------- */
+.titulo-vista { margin: 10px 4px 6px; font-size: 32px; font-weight: 800; color: var(--claro); }
+.tira:disabled { cursor: default; }
+.tira .nombre small { font-weight: 500; font-size: 14px; }
+.dia-campos { margin: 0 4px; }
+.dia-campos .campo span, .nota-dia span { color: var(--txt-2); }
+.nota-dia { margin: 0 4px 10px; }
+main textarea { background: var(--papel); border-color: var(--papel); }
+label.boton { box-sizing: border-box; }
+.boton:disabled { opacity: .5; cursor: default; }
+
+.lista-dias { list-style: none; padding: 0; margin: 0 4px; }
+.dia-fila { width: 100%; display: grid; grid-template-columns: 62px 1fr auto 22px; gap: 10px; align-items: center; padding: 12px 4px; border: 0; border-top: 1px solid var(--regla); background: transparent; color: var(--txt); text-align: left; cursor: pointer; font-size: 16px; }
+.dia-fila b { color: var(--claro); }
+.dia-fila .cifra { color: var(--txt-2); }
+.dia-fila i { font-style: normal; font-weight: 800; text-align: center; }
+.dia-fila.e-hecho i { color: #8FC7A1; } .dia-fila.e-nada i { color: #E9A091; } .dia-fila.e-parcial i { color: #D9A53B; }
+.dia-fila.e-libre span { color: var(--txt-2); }
+.dia-fila.es-hoy { background: rgb(237 228 204 / .08); }
+
+.filtros { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 14px 0 8px; }
+.filtros button { padding: 10px; border: 1px solid var(--regla); background: transparent; color: var(--txt); cursor: pointer; font-size: 15px; }
+.filtros button[aria-pressed=true] { background: var(--papel); color: var(--ink); font-weight: 700; }
+.lista-err { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.err { width: 100%; display: grid; grid-template-columns: 46px 1fr; text-align: left; border: 0; border-left: 8px solid var(--papel-linea-2); padding: 0; background: var(--papel); color: var(--ink); cursor: pointer; }
+.err.naranja { border-left-color: #D9822B; background: #F3DDB8; }
+.err-cod { display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 18px; border-right: 1px solid var(--papel-linea); }
+.err-txt { display: flex; flex-direction: column; padding: 8px 10px; gap: 2px; font-size: 16px; min-width: 0; }
+.err-txt s { color: var(--bad); text-decoration-thickness: 1px; }
+.err-txt b { color: var(--ok); }
+.err-txt small { color: var(--ink-3); font-size: 13.5px; }
+.lista-med li.med { grid-template-columns: 58px 1fr auto auto; }
+.lista-med li small { color: var(--txt-2); }
+.hoja-form [hidden] { display: none; }
