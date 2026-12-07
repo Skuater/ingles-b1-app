@@ -416,3 +416,22 @@ label.boton { box-sizing: border-box; }
 .lista-med li.med { grid-template-columns: 58px 1fr auto auto; }
 .lista-med li small { color: var(--txt-2); }
 .hoja-form [hidden] { display: none; }
+
+/* ---------- v2.1 · Metas, Writing y alarmas ---------- */
+.h2 small { font-weight: 500; color: var(--txt-2); }
+.metas { list-style: none; padding: 0; margin: 0 4px; display: flex; flex-direction: column; gap: 12px; }
+.meta-cab { display: flex; justify-content: space-between; font-size: 16px; }
+.meta-cab b { color: var(--claro); font-size: 19px; }
+.meta-barra { position: relative; height: 10px; background: var(--rail); margin-top: 4px; }
+.meta-barra i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--papel); }
+.meta-barra b { position: absolute; top: -4px; bottom: -4px; width: 2px; background: #D9A53B; }
+.meta small { display: block; font-size: 13.5px; color: var(--txt-2); margin-top: 3px; }
+.meta small.atras { color: #E9C27A; }
+.conds { margin: 12px 4px 0; padding-left: 20px; font-size: 15px; color: var(--txt-2); }
+.crit-w { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 0 4px; }
+.crit-w div { background: var(--papel); color: var(--ink); padding: 8px 6px; text-align: center; display: flex; flex-direction: column; }
+.crit-w b { font-size: 28px; font-weight: 800; }
+.crit-w span { font-size: 12.5px; line-height: 1.15; color: var(--ink-2); }
+.spark-w { display: flex; align-items: flex-end; gap: 4px; height: 60px; margin: 6px 4px 0; border-bottom: 1px solid var(--regla); }
+.spark-w i { flex: 1; background: var(--sk-W); min-height: 2px; }
+.resumen-sem.alarma { border-color: #D9A53B; color: #E9C27A; }

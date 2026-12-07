@@ -2,7 +2,7 @@
 /* app.js — Inglés B2 First. Pantallas Hoy, Semana, Errores, Progreso y Datos.
    El calendario día a día está en plan_b2.js (generado a partir del plan). */
 
-const VERSION_APP = '2.0 (b2-v1) · 7 dic 2026';
+const VERSION_APP = '2.1 (b2-v2) · 7 dic 2026';
 
 const S = { dias: new Map(), err: new Map(), med: new Map(), aj: new Map(), vista: 'hoy', dia: null, semanaVista: null, filtroErr: 'todos', antigua: false };
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -219,6 +219,9 @@ function vistaHoy() {
       <span></span></div>
       <label class="campo nota-dia"><span>Nota del día (qué costó, dudas para Claude)</span><textarea id="nota-dia" rows="2">${esc(rec.nota || '')}</textarea></label>`;
     if (it.some((i) => i.c === 'W' || i.c === 'G' || i.c === 'U')) html += `<button class="boton sec" data-acc="nuevo-error">+ Apuntar un error en el cuaderno</button>`;
+    if (it.some((i) => i.c === 'W')) html += `<button class="boton sec" data-acc="nueva-medida" data-t="writing">+ Anotar las notas de un Writing</button>`;
+    const al = esHoy ? alarmas().filter(([, x]) => !/seguidos sin estudiar/.test(x)) : [];
+    if (al.length) html += `<button class="resumen-sem alarma" data-acc="ir-progreso"><span>⚠ ${al.length} señal${al.length === 1 ? '' : 'es'} de alarma</span><span>Ver</span></button>`;
   }
   const r = resumenSemana(p.s);
   html += `<button class="resumen-sem" data-acc="ir-semana" data-n="${p.s}"><span>Semana ${p.s}</span><span><b class="cifra">${fmtH(r.hecho)}</b> de ${fmtH(r.plan)} h</span></button>`;
@@ -322,35 +325,138 @@ const filaExcel = (e) => [esDMY(e.fecha), e.origen, e.codigo, e.error, e.correcc
 /* ================= Progreso ================= */
 const UMBRALES = { 20: [145, 'S20 ≥ 145'], 29: [150, 'S29 ≥ 150 (menos de 145: refuerzo de Writing y Use of English)'], 41: [170, 'S41 ≥ 170 → examen en noviembre'], 46: [155, 'S46: referencia 155 para la decisión de S50'], 50: [160, 'S50 ≥ 160 → matrícula de enero'], 57: [165, 'S57 ≥ 165'] };
 const PARTES = [['r', 'Reading'], ['u', 'Use of English'], ['w', 'Writing'], ['l', 'Listening'], ['s', 'Speaking']];
-const TIPOS_MED = [['sim', 'Simulacro o control (Cambridge English Scale)'], ['wi', 'Write & Improve (nivel)'], ['p4', 'Mini-control Part 4 (aciertos de 8)'], ['otro', 'Otra medida']];
+const TIPOS_MED = [['writing', 'Texto de Writing corregido (notas 0–5)'], ['sim', 'Simulacro (Cambridge English Scale)'], ['pct', 'Parte de examen o control (% de aciertos)'], ['wi', 'Write & Improve (nivel)'], ['p4', 'Mini-control Part 4 (aciertos de 8)'], ['otro', 'Otra medida']];
+const TEXTOS = [['parrafo', 'Párrafo'], ['essay', 'Essay'], ['article', 'Article'], ['email', 'Email / letter'], ['report', 'Report'], ['review', 'Review']];
+const CRITERIOS = [['c', 'Content'], ['ca', 'Communicative Achievement'], ['o', 'Organisation'], ['l', 'Language']];
+const PRUEBAS = [['uoe', 'Use of English'], ['lis', 'Listening'], ['read', 'Reading']];
+/* Metas medibles de cada fase (sección 4 del plan) */
+const METAS_FASE = {
+  F0: { anki: 10, textos: [], controles: ['Study Guide hecho y lista de unidades falladas', 'Examen de muestra puntuado por partes', 'Nivel inicial en Write & Improve'] },
+  F1: { anki: 520, textos: [['parrafo', 9], ['essay', 6]], controles: ['Control S15: Use of English ≥ 50 %', 'Write & Improve: B1 estable'] },
+  F2: { anki: 1820, textos: [['essay', 18], ['part2', 16]], controles: ['S20 ≥ 145', 'S29 ≥ 150', 'Use of English ≥ 60 %', 'Write & Improve: B2 en essay'] },
+  F3: { anki: 2760, textos: [], controles: ['Un texto cronometrado por semana', 'S41 ≥ 170 → noviembre', 'S50 ≥ 160 → matrícula de enero'] },
+  F4: { anki: 2880, textos: [], controles: ['S57 ≥ 165', 'Cuaderno de errores repasado', '0 tarjetas nuevas desde S55'] },
+};
+const nomTexto = (k) => (k === 'part2' ? 'Part 2 (article, email, report, review)' : (TEXTOS.find(([x]) => x === k) || [, k])[1]);
+const faseDe = (n) => semInfo(Math.min(59, Math.max(1, n))).f;
+const semanasFase = (fase) => PLAN.semanas.filter((s) => s.f === fase).map((s) => s.n);
+const medsTipo = (tipo) => [...S.med.values()].filter((m) => m.tipo === tipo).sort((a, b) => a.fecha.localeCompare(b.fecha));
 function mediaSim(m) { const v = PARTES.map(([k]) => m.partes && m.partes[k]).filter((x) => typeof x === 'number'); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null; }
+const totalW = (m) => CRITERIOS.reduce((a, [k]) => a + (m.notas[k] || 0), 0);
 function textoMedida(m) {
   if (m.tipo === 'sim') { const md = mediaSim(m); return `${m.titulo || 'Simulacro'}: ${PARTES.filter(([k]) => m.partes && m.partes[k] != null).map(([k, t]) => `${t} ${m.partes[k]}`).join(', ')}${md != null ? ` · media ${md}` : ''}`; }
+  if (m.tipo === 'writing') return `Writing ${nomTexto(m.texto)}${m.tema ? ` «${m.tema}»` : ''}: C ${m.notas.c} · CA ${m.notas.ca} · O ${m.notas.o} · L ${m.notas.l} = ${totalW(m)}/20${m.wi ? ` · W&I ${m.wi}` : ''}`;
+  if (m.tipo === 'pct') return `${(PRUEBAS.find(([k]) => k === m.prueba) || [, m.prueba])[1]}${m.parte ? ` ${m.parte}` : ''}: ${m.aciertos}/${m.total} = ${m.valor} %`;
   if (m.tipo === 'wi') return `Write & Improve: ${m.nivel}${m.texto ? ` (${m.texto})` : ''}`;
   if (m.tipo === 'p4') return `Part 4: ${m.valor}/8`;
   return `${m.titulo || 'Medida'}${m.valor != null ? `: ${m.valor}` : ''}`;
 }
+
+/* Unidades del Murphy: cuenta la unidad cuando marcas el bloque del día en que se estudia por primera vez */
+let _murphy = null;
+function murphyPlan() {
+  if (_murphy) return _murphy;
+  _murphy = []; const vistas = new Set();
+  for (const [fecha, d] of Object.entries(PLAN.dias)) {
+    d.items.forEach((i, k) => {
+      if (i.n !== 'Murphy') return;
+      for (const m of i.t.matchAll(/U(\d+) «/g)) {
+        if (vistas.has(m[1])) continue; vistas.add(m[1]);
+        _murphy.push({ u: m[1], fecha, k, fase: faseDe(d.s), rapida: /modo rápido/.test(i.t) });
+      }
+    });
+  }
+  return _murphy;
+}
+function murphyFase(fase, hasta) {
+  const lista = murphyPlan().filter((x) => x.fase === fase);
+  const hechas = lista.filter((x) => { const r = S.dias.get(x.fecha); return r && !r.minimo && (r.hechos || []).includes(x.k); });
+  return { total: lista.length, previstas: lista.filter((x) => x.fecha <= iso(hasta)).length, hechas: hechas.length };
+}
+function textosFase(fase) {
+  const sem = new Set(semanasFase(fase));
+  const ws = medsTipo('writing').filter((m) => sem.has(m.semana));
+  const cuenta = (k) => ws.filter((m) => (k === 'part2' ? m.texto !== 'parrafo' && m.texto !== 'essay' : m.texto === k)).length;
+  return { ws, cuenta };
+}
+
+/* Señales de alarma (sección 11) */
+function alarmas() {
+  const t = hoy(), out = [];
+  if (t < INICIO) return out;
+  const nAct = Math.min(59, semanaDe(t));
+  const dse = diasSinEstudio();
+  if (dse >= 2) out.push(['rojo', `${dse} días seguidos sin estudiar. Haz al menos el modo mínimo.`]);
+  // Pierdes días: más de 2 días sin estudiar dos semanas seguidas (semanas ya cerradas)
+  const perdidos = (n) => fechasSemana(n).filter((f) => estadoDia(f) === 'nada').length;
+  if (nAct >= 3 && perdidos(nAct - 1) > 2 && perdidos(nAct - 2) > 2) out.push(['rojo', `Pierdes días: S${nAct - 2} y S${nAct - 1} con más de 2 días sin estudiar cada una. El plan manda pasar al modo mínimo de 20 min antes que saltarte días.`]);
+  // Horas bajas: media de las últimas 4 semanas normales (≥ 480 min previstos) por debajo de 8 h
+  const normales = []; for (let n = nAct - 1; n >= 1 && normales.length < 4; n--) if (semInfo(n).min >= 480) normales.push(n);
+  if (normales.length >= 2) {
+    const media = normales.reduce((a, n) => a + resumenSemana(n).hecho, 0) / normales.length;
+    if (media < 480) out.push(['ambar', `Horas bajas: media de ${fmtH(media)} h/semana en las últimas ${normales.length} semanas normales (mínimo 8 h). Si se repite dos meses, se replanifica.`]);
+  }
+  // Writing estancado: Write & Improve por debajo de B1 al acabar S15
+  if (nAct >= 16) {
+    const wi = medsTipo('wi').filter((m) => m.semana <= 15).at(-1);
+    if (wi && /^(pre-?a1|a1|a2)/i.test(wi.nivel.trim())) out.push(['rojo', `Writing estancado: Write & Improve ${wi.nivel} al final de S15. El Listening del martes pasa a Writing y vuelves 2 semanas a la etapa de párrafo.`]);
+  }
+  // Use of English y Listening en %, en las semanas de control
+  for (const m of medsTipo('pct')) {
+    if (m.prueba === 'uoe' && ((m.semana === 15 || m.semana === 20) && m.valor < 50 || m.semana === 29 && m.valor < 60))
+      out.push(['rojo', `Use of English bajo en S${m.semana}: ${m.valor} %. Toca +1 unidad Murphy por semana y Part 4 diaria en Anki.`]);
+    if (m.prueba === 'lis' && m.semana === 20 && m.valor < 55) out.push(['rojo', `Listening bajo en S20: ${m.valor} %. Escucha intensiva también el domingo.`]);
+  }
+  for (const m of medsTipo('sim')) {
+    const md = mediaSim(m);
+    if (md != null && m.semana === 29 && md < 150) out.push([md < 145 ? 'rojo' : 'ambar', `Simulacro S29: ${md}. ${md < 145 ? 'Refuerzo de Writing y Use of English 4 semanas.' : 'Se revisa en S41.'}`]);
+  }
+  return out;
+}
+const barra = (v, max, marca) => `<div class="meta-barra"><i style="width:${max ? Math.min(100, (v / max) * 100) : 0}%"></i>${marca != null && max ? `<b style="left:${Math.min(100, (marca / max) * 100)}%"></b>` : ''}</div>`;
+function filaMeta(nombre, hechas, meta, previstas) {
+  const atras = previstas != null && hechas < previstas;
+  return `<li class="meta"><div class="meta-cab"><span>${esc(nombre)}</span><span class="cifra"><b>${hechas}</b> de ${meta}</span></div>
+    ${barra(hechas, meta, previstas)}${previstas != null ? `<small class="${atras ? 'atras' : ''}">Previstas hasta hoy: ${previstas}${atras ? ` · vas ${previstas - hechas} por detrás` : ' · al día'}</small>` : ''}</li>`;
+}
 function vistaProgreso() {
   const t = hoy(), nAct = Math.min(59, Math.max(1, semanaDe(t)));
+  const fase = faseDe(nAct), mf = METAS_FASE[fase];
   let html = `<h1 class="titulo-vista">Progreso</h1>`;
-  const dse = diasSinEstudio();
-  if (t >= INICIO && dse >= 2) html += alerta('rojo', `${dse} días seguidos sin estudiar.`);
-  // Ritmo: últimas 4 semanas
+  const al = alarmas();
+  if (al.length) html += '<h2 class="h2">Señales de alarma</h2>' + al.map(([n, x]) => alerta(n, esc(x))).join('');
+  // Metas de la fase
+  const sems = semanasFase(fase);
+  html += `<h2 class="h2">Metas de ${esc(fase)} · ${esc(PLAN.fases[fase])} <small>(S${sems[0]}–S${sems.at(-1)})</small></h2><ul class="metas">`;
+  const mu = murphyFase(fase, t);
+  if (mu.total) html += filaMeta('Unidades del Murphy', mu.hechas, mu.total, mu.previstas);
+  const finFase = fechasSemana(sems.at(-1)).at(-1);
+  html += filaMeta('Tarjetas Anki (acumuladas)', ankiHechas(t), mf.anki, ankiPlanHasta(t > finFase ? finFase : t));
+  const tf = textosFase(fase);
+  for (const [k, meta] of mf.textos) html += filaMeta(`Textos: ${nomTexto(k)}`, tf.cuenta(k), meta);
+  if (!mf.textos.length && tf.ws.length) html += `<li class="meta"><div class="meta-cab"><span>Textos corregidos en la fase</span><span class="cifra"><b>${tf.ws.length}</b></span></div></li>`;
+  html += `</ul><ul class="conds">${mf.controles.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>`;
+  // Writing
+  const ws = medsTipo('writing');
+  html += `<h2 class="h2">Writing</h2>`;
+  if (!ws.length) html += '<p class="vacio">Cuando te corrija un texto, anota aquí sus 4 notas con «+ Anotar resultado».</p>';
+  else {
+    const ult = ws.slice(-5);
+    const med = (k) => (ult.reduce((a, m) => a + (m.notas[k] || 0), 0) / ult.length).toFixed(1).replace('.', ',');
+    html += `<div class="crit-w">${CRITERIOS.map(([k, n]) => `<div><b class="cifra">${med(k)}</b><span>${n}</span></div>`).join('')}</div>
+      <p class="ayuda">Media de los últimos ${ult.length} textos (de 0 a 5). En el examen, 3 en cada criterio ronda el B2.</p>
+      <div class="spark-w">${ws.slice(-12).map((m) => `<i style="height:${(totalW(m) / 20) * 100}%" title="${totalW(m)}/20"></i>`).join('')}</div>
+      <p class="ayuda">Total de cada texto (de 0 a 20), del más antiguo al más reciente.</p>`;
+  }
+  // Ritmo
   html += '<h2 class="h2">Ritmo de las últimas semanas</h2><ul class="lista-med">';
   for (let n = nAct; n >= Math.max(1, nAct - 3); n--) {
     const r = resumenSemana(n);
     html += `<li><span>S${n}</span><span>${r.hechos} de ${r.conSesion} días completos</span><span class="cifra">${fmtH(r.hecho)} h</span><span>de ${fmtH(r.plan)}</span></li>`;
   }
   html += '</ul>';
-  // Anki
-  const hechas = ankiHechas(t), prev = ankiPlanHasta(t);
-  const metaFinal = PLAN.metasAnki['54'] || 2880;
-  html += `<h2 class="h2">Anki</h2><ul class="lista-med">
-    <li><span>Hechas</span><span>Tarjetas nuevas apuntadas</span><span class="cifra">${hechas}</span><span></span></li>
-    <li><span>Plan</span><span>Previstas hasta hoy</span><span class="cifra">${prev}</span><span>de ${metaFinal}</span></li></ul>`;
-  if (prev && hechas < prev * 0.85) html += alerta('ambar', `Vas ${prev - hechas} tarjetas por detrás del plan.`);
-  // Medidas
-  html += `<h2 class="h2">Simulacros, Write & Improve y Part 4</h2><button class="boton" data-acc="nueva-medida">+ Anotar resultado</button>`;
+  // Resultados
+  html += `<h2 class="h2">Resultados</h2><button class="boton" data-acc="nueva-medida">+ Anotar resultado</button>`;
   const meds = [...S.med.values()].sort((a, b) => b.fecha.localeCompare(a.fecha));
   if (!meds.length) html += '<p class="vacio">Aún no hay resultados. El primero será el examen de muestra del 12–13 dic.</p>';
   else html += '<ul class="lista-med">' + meds.map((m) => {
@@ -362,25 +468,35 @@ function vistaProgreso() {
   html += '<h2 class="h2">Metas de los simulacros</h2><ul class="lista-med">' + Object.entries(UMBRALES).map(([s, [, t2]]) => `<li><span>S${s}</span><span>${esc(t2)}</span><span></span><span></span></li>`).join('') + '</ul>';
   return html;
 }
-function hojaMedida() {
+function hojaMedida(tipoIni) {
   const n = Math.min(59, Math.max(1, semanaDe(hoy())));
+  const notas = CRITERIOS.map(([k, t]) => `<label class="campo"><span>${t}</span><select name="n_${k}">${[0, 1, 2, 3, 4, 5].map((v) => `<option ${v === 3 ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`).join('');
   abrirHoja(`<h2 class="hoja-tit">Anotar resultado</h2>
-    ${sel('tipo', 'Qué has medido', TIPOS_MED, 'sim')}
+    ${sel('tipo', 'Qué has medido', TIPOS_MED, tipoIni || 'writing')}
     <label class="campo"><span>Fecha</span><input name="fecha" type="date" value="${iso(hoy() > FIN ? FIN : hoy() < INICIO ? INICIO : hoy())}"></label>
+    <div data-t="writing">${sel('texto', 'Tipo de texto', TEXTOS, n <= 12 ? 'parrafo' : 'essay')}${txt('tema', 'Tema (opcional)', '')}
+      <p class="ayuda">Las notas que te da Claude, de 0 a 5.</p><div class="rejilla-campos">${notas}</div>
+      ${txt('wiw', 'Nivel en Write & Improve (opcional)', '')}</div>
     <div data-t="sim">${txt('titulo', 'Nombre', `Simulacro S${n}`)}
       <p class="ayuda">Puntuación en la Cambridge English Scale de cada parte (deja vacías las que no hayas hecho).</p>
       <div class="rejilla-campos">${PARTES.map(([k, t]) => num('p_' + k, t, '', 80, 230)).join('')}</div></div>
-    <div data-t="wi">${txt('nivel', 'Nivel que te da Write & Improve', '')}${txt('texto', 'Tipo de texto', 'essay')}</div>
+    <div data-t="pct">${sel('prueba', 'Prueba', PRUEBAS, 'uoe')}${txt('parte', 'Parte (opcional, p. ej. Parts 1–4)', '')}
+      <div class="rejilla-campos">${num('aciertos', 'Aciertos', '', 0, 999)}${num('total', 'Preguntas', '', 1, 999)}</div></div>
+    <div data-t="wi">${txt('nivel', 'Nivel que te da Write & Improve', '')}${txt('textowi', 'Tipo de texto', 'essay')}</div>
     <div data-t="p4">${num('p4', 'Aciertos (de 8)', '', 0, 8)}</div>
     <div data-t="otro">${txt('titulo2', 'Qué es', '')}${num('valor', 'Valor', '', 0, 9999)}</div>`,
   async (f) => {
     const fecha = f.fecha.value || iso(hoy());
     const m = { id: `m${Date.now().toString(36)}`, creado: new Date().toISOString(), fecha, semana: semanaDe(parseISO(fecha)), tipo: f.tipo.value };
-    if (m.tipo === 'sim') { m.titulo = f.titulo.value.trim(); m.partes = {}; PARTES.forEach(([k]) => { const v = nv(f['p_' + k]); if (v != null) m.partes[k] = v; }); if (!Object.keys(m.partes).length) { toast('No has puesto ninguna nota.'); return; } }
-    else if (m.tipo === 'wi') { m.nivel = f.nivel.value.trim(); m.texto = f.texto.value.trim(); if (!m.nivel) { toast('Falta el nivel.'); return; } }
+    if (m.tipo === 'writing') { m.texto = f.texto.value; m.tema = f.tema.value.trim(); m.notas = {}; CRITERIOS.forEach(([k]) => { m.notas[k] = Number(f['n_' + k].value); }); m.valor = totalW(m); if (f.wiw.value.trim()) m.wi = f.wiw.value.trim(); }
+    else if (m.tipo === 'sim') { m.titulo = f.titulo.value.trim(); m.partes = {}; PARTES.forEach(([k]) => { const v = nv(f['p_' + k]); if (v != null) m.partes[k] = v; }); if (!Object.keys(m.partes).length) { toast('No has puesto ninguna nota.'); return; } }
+    else if (m.tipo === 'pct') { m.prueba = f.prueba.value; m.parte = f.parte.value.trim(); m.aciertos = nv(f.aciertos); m.total = nv(f.total); if (m.aciertos == null || !m.total) { toast('Faltan aciertos o preguntas.'); return; } m.valor = Math.round((m.aciertos / m.total) * 100); }
+    else if (m.tipo === 'wi') { m.nivel = f.nivel.value.trim(); m.texto = f.textowi.value.trim(); if (!m.nivel) { toast('Falta el nivel.'); return; } }
     else if (m.tipo === 'p4') { m.valor = nv(f.p4); if (m.valor == null) { toast('Faltan los aciertos.'); return; } }
     else { m.titulo = f.titulo2.value.trim(); m.valor = nv(f.valor); if (!m.titulo) { toast('Falta qué es.'); return; } }
     S.med.set(m.id, m); await DB.poner('medidas', m); toast('Resultado guardado.');
+    // El nivel de Write & Improve de un texto también cuenta como medida de Write & Improve
+    if (m.tipo === 'writing' && m.wi) { const w = { id: m.id + 'w', creado: m.creado, fecha, semana: m.semana, tipo: 'wi', nivel: m.wi, texto: nomTexto(m.texto) }; S.med.set(w.id, w); await DB.poner('medidas', w); }
   },
   (f) => { const pinta = () => $$('[data-t]', f).forEach((d) => { d.hidden = d.dataset.t !== f.tipo.value; }); f.tipo.addEventListener('change', pinta); pinta(); });
 }
@@ -413,6 +529,8 @@ function textoClaude(desde) {
   errs.forEach((e) => L.push(filaExcel(e)));
   const pend = reglasPendientesAnki();
   L.push(`Repetidos 3+ veces sin pasar a Anki: ${pend.length ? pend.map(([r, v]) => `${r} (${v})`).join(', ') : 'ninguno'}`);
+  const al = alarmas();
+  if (al.length) { L.push('', 'SEÑALES DE ALARMA'); al.forEach(([, x]) => L.push('• ' + x)); }
   const meds = [...S.med.values()].filter((m) => m.creado > corte || m.fecha >= iso(ini)).sort((a, b) => a.fecha.localeCompare(b.fecha));
   if (meds.length) { L.push('', 'RESULTADOS'); meds.forEach((m) => L.push(`${m.fecha} | S${m.semana} | ${textoMedida(m)}`)); }
   return L.join('\n');
@@ -522,7 +640,8 @@ document.addEventListener('click', async (e) => {
         await setAjuste('ultCopiaExcel', new Date().toISOString()); render();
       }
     }
-    else if (a === 'nueva-medida') hojaMedida();
+    else if (a === 'nueva-medida') hojaMedida(t.dataset.t);
+    else if (a === 'ir-progreso') ir('progreso');
     else if (a === 'borrar-med') { if (confirm('¿Borrar este resultado?')) { S.med.delete(t.dataset.id); await DB.borrar('medidas', t.dataset.id); render(); } }
     else if (a === 'claude') copiarClaude(false);
     else if (a === 'claude7') copiarClaude(true);
