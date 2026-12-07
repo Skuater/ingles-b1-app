@@ -1,7 +1,7 @@
 {
-  "name": "Inglés B1",
-  "short_name": "Inglés B1",
-  "description": "Seguimiento del plan A2 → B1 de 30 semanas",
+  "name": "Inglés B2",
+  "short_name": "Inglés B2",
+  "description": "Seguimiento del plan Cambridge B2 First (dic 2026 – ene 2028)",
   "lang": "es",
   "start_url": "./",
   "scope": "./",
